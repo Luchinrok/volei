@@ -113,7 +113,7 @@ textarea { min-height: 110px; }
 .sesed .btitle input { width: 100%; font: inherit; font-weight: 700; } .sesed .ord button { min-width: 32px; }
 .llses { margin: 4px 0 10px; } .llses > summary { cursor: pointer; margin-bottom: 8px; }
 .bibfil { margin: 10px 0; } .bibfil > summary { list-style: none; display: inline-block; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 7px 14px; font-size: 14px; cursor: pointer; } .bibfil > summary::-webkit-details-marker { display: none; }
-.comfi textarea { min-height: 48px; transition: min-height .2s; } .comfi textarea:focus { min-height: 100px; } .comfi .actions { margin-top: 8px; } .comfi .ok { color: var(--si); }
+.comfi textarea { min-height: 48px; transition: min-height .2s; } .comfi textarea:focus { min-height: 100px; } .comfi .actions { margin-top: 8px; } .comfi .ok { color: var(--si); } .comfi .datafet { width: auto; display: inline-block; padding: 2px 6px; margin-left: 2px; font: inherit; color: inherit; }
 label.lbl { display: block; font-size: 13px; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
 .selbar { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
 .selbar .grow { flex: 1; color: var(--muted); font-size: 14px; }
@@ -2490,7 +2490,7 @@ function viewSession(c) {
       <textarea id="com" rows="2" placeholder="Com ha anat? (opcional)" oninput="saveDraft('${c}', this.value)">${esc(store.get('volei.draft.' + c, ''))}</textarea>
       <div class="actions">${isFet(c)
         ? `<button class="btn primary" style="flex:1" onclick="sendComment('${c}')">Desa el comentari</button></div>
-      <div class="row" style="margin-top:8px"><span class="grow ok"><b>✓ Sessió feta</b>${FETS[c]?.t ? ` el ${new Date(FETS[c].t).toLocaleDateString(LOC)}` : ''}</span><button class="mini" style="width:auto;padding:0 10px" onclick="desmarcaFet('${c}')">Desmarca-la</button>`
+      <div class="row" style="margin-top:8px"><span class="grow ok"><b>✓ Sessió feta</b> <input type="date" class="datafet" title="Canvia el dia" aria-label="Canvia el dia" value="${diaLocal(FETS[c]?.t || Date.now())}" max="${diaLocal(Date.now())}" onchange="canviaDiaFet('${c}', this.value)"></span><button class="mini" style="width:auto;padding:0 10px" onclick="desmarcaFet('${c}')">Desmarca-la</button>`
         : `<button class="btn primary" style="flex:1" onclick="acabaSessio('${c}')">✓ Feta</button>`}</div>
     </div>` : needKey('escriure comentaris')}`;
 }
@@ -2501,6 +2501,15 @@ window.selAll = f => { D.sessions.filter(s => fam(s) === f).forEach(s => sel.add
 window.markSel = fet => { setFets([...sel], fet); if (fet) festa(); sel = null; render(); };
 window.toggleFet = c => { if (!isFet(c)) festa(); setFets([c], !isFet(c)); };
 // marca la sessió com a feta i, si hi ha comentari escrit, el desa alhora
+// el dia que es va fer (per si es marca l'endemà): migdia d'aquell dia
+const diaLocal = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+window.canviaDiaFet = (c, v) => {
+  if (!db || !v) return;
+  const [y, m, d] = v.split('-').map(Number), t = new Date(y, m - 1, d, 12).getTime();
+  FETS[c] = { fet: true, t };
+  fs.setDoc(ref('estat', 'fets'), { [c]: { fet: true, t } }, { merge: true });
+  render();
+};
 window.desmarcaFet = async c => { if (await dialeg(`Desmarcar <b>${c}</b>? Tornarà a sortir com a pendent.`, { ok: 'Desmarca-la' })) setFets([c], false); };
 window.acabaSessio = c => { if ($('#com').value.trim()) sendComment(c); toggleFet(c); };
 window.saveDraft = (c, v) => store.set('volei.draft.' + c, v);
