@@ -1091,9 +1091,17 @@ table.inf th, table.inf td { padding: 5px 6px; text-align: center; border-bottom
 table.inf th:first-child, table.inf td:first-child { text-align: left; position: sticky; left: 0; background: var(--card, #fff); }
 table.inf th { font-size: 12px; color: var(--muted); } table.inf .tot { font-weight: 700; background: rgba(0,0,0,.035); }
 table.inf tr.cap td { font-weight: 700; padding-top: 10px; }
-.infdest { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 6px; }
-.infdest > div { display: flex; flex-direction: column; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
-.infdest span { font-size: 18px; font-weight: 700; }
+.infdest, .infres6 { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-top: 8px; }
+.infdest > div, .infres6 > div { display: flex; flex-direction: column; gap: 1px; padding: 9px 10px; border: 1px solid var(--line); border-radius: 12px; position: relative; }
+.infres6 > div > span { font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.infdest .idico { position: absolute; right: 8px; top: 7px; font-size: 20px; }
+.infdest .idnom { font-size: 15px; } .infdest .idval { font-size: 20px; font-weight: 800; color: var(--brand); }
+.infres6 small.meta, .infdest small.meta { font-size: 12px; line-height: 1.3; }
+.onlycap { display: none; }
+.infpart { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; } .infpart .seg { flex: 1; }
+.informe.part-gen .pjug, .informe.part-jug .pgen { display: none; }
+.informe.captura { width: 640px; padding: 14px; } .informe.captura .noprint, .informe.captura .irow { display: none !important; } .informe.captura .onlycap { display: block; } .informe.captura .onlyprint { display: block; }
+.informe.captura .infscroll { overflow: visible; } .informe.captura table.inf td:first-child, .informe.captura table.inf th:first-child { position: static; }
 .onlyprint { display: none; }
 @media print { header, #tabs, .noprint, .irow { display: none !important; } .onlyprint { display: block; } .informe .card { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; } body { background: #fff; } }
 .tricol { margin: 0 0 8px; padding: 8px; border: 1px solid var(--line, #ddd); border-radius: 10px; }
@@ -3976,12 +3984,12 @@ Object.defineProperty(window, 'estObert', { get: () => estObert, set: v => { est
 Object.defineProperty(window, 'estEdit', { get: () => estEdit, set: v => { estEdit = v; } });
 // ------------------------------------------------------------- informe del partit (12-12-2026)
 // Totals de l'equip per set i del partit, i taula per jugador (de tot el partit o d'un set). Es pot imprimir o desar en PDF.
-let infSet = 0;   // 0 = tot el partit
+let infSet = 0, infPart = 'tot';   // infSet 0 = tot el partit; infPart: què es mostra i s'exporta (tot | gen | jug)
 const INF_G = ['ace', 'rem', 'blq'], INF_ERR = ['es', 'er', 'ed', 'ec', 'erm', 'fal', 'frot'];
 function infEquip(acc) {
   const c = k => acc.filter(a => a.a === k).length, s = ks => ks.reduce((t, k) => t + c(k), 0);
   const saqE = s(['ace', 'bs', 'ms']), saq = saqE + c('es'), rb = s(['rp', 'rb']), rt = rb + s(['rd', 'er']);
-  return { c, s, saqE, saq, rec: rt ? Math.round(100 * rb / rt) : null, rt, rp: c('rp'), err: s(INF_ERR), erv: s(['erv', 'esv']) };
+  return { c, s, saqE, saq, rec: rt ? Math.round(100 * rb / rt) : null, rt, err: s(INF_ERR), erv: s(['erv', 'esv']) };
 }
 function viewInforme(id) {
   const p = PAR.find(x => x.id === id); if (!p) return '<p class="empty">Carregant…</p>';
@@ -4003,7 +4011,9 @@ function viewInforme(id) {
     ['😤 Punts del rival', k => v(k.e.c('prv'))],
     ...(acc.some(a => a.a === 'pe') ? [['➖ Punts sense detall', k => v(k.e.c('pe'))]] : []),
     ['Saque i recepció', () => '', 'cap'],
-    ['Saques entrats', k => pct(k.e.saqE, k.e.saq)], ['Recepció bona', k => k.e.rec == null ? '–' : `${k.e.rec}% <small class="meta">(${k.e.rt})</small>`], ['⭐ Recepcions perfectes', k => v(k.e.rp)]];
+    ['Saques entrats', k => pct(k.e.saqE, k.e.saq)], ...['bs', 'ms'].filter(q => acc.some(a => a.a === q)).map(q => [`${ACC[q].i} ${ACC[q].t}`, k => v(k.e.c(q))]),
+    ['Recepció bona', k => k.e.rec == null ? '–' : `${k.e.rec}% <small class="meta">(${k.e.rt})</small>`],
+    ...(acc.some(a => ['bd', 'bc'].includes(a.a)) ? [['Joc sense punt', () => '', 'cap'], ...['bd', 'bc'].filter(q => acc.some(a => a.a === q)).map(q => [`${ACC[q].i} ${ACC[q].t}`, k => v(k.e.c(q))])] : [])];
   const taula = `<div class="infscroll"><table class="inf"><thead><tr><th></th>${E.map(k => `<th class="${k.tot ? 'tot' : ''}">${k.t}</th>`).join('')}</tr></thead>
     <tbody>${files.map(([t, f, c]) => `<tr class="${c || ''}"><td>${t}</td>${E.map(k => `<td class="${k.tot ? 'tot' : ''}">${f(k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   // per jugador: del partit sencer o del set triat
@@ -4017,26 +4027,66 @@ function viewInforme(id) {
     <tbody>${ids.map(jid => { const e = m[jid], j = JUG.find(q => q.id === jid), b = e.bo - e.mal;
       return `<tr><td>${dors(jid) ? `<b class="edors">${esc(dors(jid))}</b> ` : ''}${esc(nomCurt(j?.nom) || '?')}</td><td class="meta">${nSets(sj[jid])}</td><td><b>${v(pj(e))}</b></td><td>${v(e.n.ace)}</td><td>${v(e.n.rem)}</td><td>${v(e.n.blq)}</td><td class="${e.mal ? 'red' : ''}">${v(e.mal)}</td><td>${e.saq ? e.saqE + '/' + e.saq : '–'}</td><td>${e.rec != null ? e.rec + '%' : '–'}</td><td><b class="${b > 0 ? 'gd-ok' : b < 0 ? 'gd-ko' : ''}">${b > 0 ? '+' : ''}${b}</b></td></tr>`; }).join('')}</tbody></table></div>`
     : '<p class="meta">No hi ha accions de jugadors apuntades' + (sel ? ' en aquest set.' : '.') + '</p>';
-  // destacats del partit
-  const tots = estadJug(acc), dk = Object.keys(tots), millor = f => dk.length ? dk.reduce((a, b) => f(tots[b]) > f(tots[a]) ? b : a) : null;
-  const nomJ = jid => esc(nomCurt(JUG.find(q => q.id === jid)?.nom) || '?');
-  const dest = [[millor(pj), 'Més punts', e => pj(e)], [millor(e => e.bo - e.mal), 'Millor balanç', e => (e.bo - e.mal > 0 ? '+' : '') + (e.bo - e.mal)], [millor(e => e.n.ace || 0), 'Més aces', e => e.n.ace || 0], [millor(e => e.n.blq || 0), 'Més bloquejos', e => e.n.blq || 0]]
-    .filter(([jid, , f]) => jid && +String(f(tots[jid])).replace('+', '') > 0);
+  // destacats (13-12-2026): resum de l'equip i el millor jugador de cada apartat, amb el detall
+  const tots = estadJug(acc), dk = Object.keys(tots), nomJ = jid => { const j = JUG.find(q => q.id === jid); return (dors(jid) ? `<b class="edors">${esc(dors(jid))}</b> ` : '') + esc(nomCurt(j?.nom) || '?'); };
+  const millor = (f, ok = () => true) => { const c = dk.filter(k => ok(tots[k]) && f(tots[k]) > 0); return c.length ? c.reduce((a, b) => f(tots[b]) > f(tots[a]) ? b : a) : null; };
+  const nn = (e, k) => e.n[k] || 0, recT = e => nn(e, 'rp') + nn(e, 'rb') + nn(e, 'rd') + nn(e, 'er'), recB = e => nn(e, 'rp') + nn(e, 'rb');
+  const plu = (x, u, us) => `${x} ${x === 1 ? u : us}`, det = l => l.filter(Boolean).map(x => `<span>${x}</span>`).join(' - ');   // un node per tros, perquè es tradueixin
+  const ET = infEquip(acc), pJoc = ET.s(INF_G), pReg = ET.erv, pGua = pJoc + pReg + ET.c('pn'), pPer = ET.err + ET.c('prv') + ET.c('pe');
+  const resum = [
+    ['Punts de joc', pJoc, pGua ? `${Math.round(100 * pJoc / pGua)}% dels ${pGua} guanyats` : ''],
+    ['Regals del rival', pReg, pGua ? `${Math.round(100 * pReg / pGua)}% dels guanyats` : ''],
+    ['Errors nostres', ET.err, pPer ? `${Math.round(100 * ET.err / pPer)}% dels ${pPer} perduts` : ''],
+    ['Saque', ET.saq ? Math.round(100 * ET.saqE / ET.saq) + '%' : '–', ET.saq ? det([`${ET.saqE}/${ET.saq} entrats`, plu(ET.c('ace'), 'ace', 'aces')]) : ''],
+    ['Recepció', ET.rec == null ? '–' : ET.rec + '%', ET.rt ? `bona en ${ET.rt - ET.s(['rd', 'er'])} de ${ET.rt}` : ''],
+    ['Atac i bloqueig', ET.c('rem') + ET.c('blq'), det([plu(ET.c('rem'), 'remat', 'remats'), plu(ET.c('blq'), 'bloqueig', 'bloquejos'), plu(ET.c('erm'), 'error', 'errors') + ' de remat'])]];
+  const dest = [];
+  const afeg = (jid, ico, t, val, d) => jid && dest.push({ jid, ico, t, val, d });
+  { const k = millor(e => e.bo - e.mal + .01 * pj(e)); if (k) { const e = tots[k]; afeg(k, '🏆', 'Millor del partit', (e.bo - e.mal > 0 ? '+' : '') + (e.bo - e.mal), det([plu(pj(e), 'punt', 'punts'), plu(e.mal, 'error', 'errors')])); } }
+  { const k = millor(pj); if (k) { const e = tots[k]; afeg(k, '🔥', 'Màxim anotador', plu(pj(e), 'punt', 'punts'), det([nn(e, 'rem') && plu(nn(e, 'rem'), 'remat', 'remats'), nn(e, 'ace') && plu(nn(e, 'ace'), 'ace', 'aces'), nn(e, 'blq') && plu(nn(e, 'blq'), 'bloqueig', 'bloquejos')])); } }
+  { const k = millor(e => 3 * nn(e, 'ace') + nn(e, 'bs') - 2 * nn(e, 'es') + .01 * e.saq, e => e.saq >= 3); if (k) { const e = tots[k]; afeg(k, '🎯', 'Millor saque', Math.round(100 * e.saqE / e.saq) + '%', det([`${e.saqE}/${e.saq} entrats`, nn(e, 'ace') && plu(nn(e, 'ace'), 'ace', 'aces'), nn(e, 'bs') && plu(nn(e, 'bs'), 'bon saque', 'bons saques')])); } }
+  { const k = millor(e => recB(e) / recT(e) + .001 * recT(e), e => recT(e) >= 3); if (k) { const e = tots[k]; afeg(k, '🤲', 'Millor recepció', e.rec + '%', det([`bona en ${recB(e)} de ${recT(e)}`, nn(e, 'er') && plu(nn(e, 'er'), 'error', 'errors')])); } }
+  { const k = millor(e => nn(e, 'rem') - nn(e, 'erm') + .01 * nn(e, 'rem')); if (k) { const e = tots[k], t = nn(e, 'rem') + nn(e, 'erm'); afeg(k, '💥', 'Millor atac', plu(nn(e, 'rem'), 'remat', 'remats'), det([t && `${Math.round(100 * nn(e, 'rem') / t)}% d'encert`, nn(e, 'erm') && plu(nn(e, 'erm'), 'error', 'errors')])); } }
+  { const k = millor(e => nn(e, 'blq')); if (k) afeg(k, '🧱', 'Més bloquejos', nn(tots[k], 'blq'), ''); }
+  { const k = millor(e => nn(e, 'bd')); if (k) afeg(k, '🧤', 'Més defenses', nn(tots[k], 'bd'), ''); }
+  { const k = millor(e => nn(e, 'bc')); if (k) afeg(k, '🙌', 'Millor col·locació', plu(nn(tots[k], 'bc'), 'bona', 'bones'), nn(tots[k], 'ec') ? plu(nn(tots[k], 'ec'), 'error', 'errors') : ''); }
   const dt = new Date(p.data + 'T12:00'), nos = esc(nomNostre(p)), riv = esc(p.rival || 'Rival');
-  return `<div class="informe">
+  const parts = [['tot', 'Tot'], ['gen', 'General'], ['jug', 'Jugadors']];
+  return `<div class="informe part-${infPart}">
+  ${acc.length ? `<div class="infpart noprint"><small class="meta">Mostra i exporta</small><div class="seg" style="margin:0">${parts.map(([k, t]) => `<button class="${infPart === k ? 'on' : ''}" onclick="infPart='${k}';render()">${t}</button>`).join('')}</div></div>` : ''}
   <div class="card infcap"><div class="meta">${dt.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${p.lloc === 'fora' ? ' - a fora' : ' - a casa'}</div>
     <h2>${p.lloc === 'fora' ? riv + ' - ' + nos : nos + ' - ' + riv}</h2>
     ${p.resultat ? `<div class="infres res ${guany(p)}">${esc(p.resultat)}</div>` : ''}
     <div class="meta">${ns.map(n => (punts[n] || []).length === 2 && punts[n][0] !== '' ? `${punts[n][0]}-${punts[n][1]}` : '').filter(Boolean).join(', ')}</div></div>
   ${acc.length ? '' : '<p class="meta" style="text-align:center">No hi ha accions apuntades en aquest partit. Les estadístiques surten del marcador en directe (o d\'«Edita les estadístiques»).</p>'}
-  ${dest.length ? `<div class="card"><b>Destacats</b><div class="infdest">${dest.map(([jid, t, f]) => `<div><small class="meta">${t}</small><b>${nomJ(jid)}</b><span>${f(tots[jid])}</span></div>`).join('')}</div></div>` : ''}
-  ${acc.length ? `<div class="card"><b>Equip</b>${taula}${man ? '<p class="meta" style="margin:6px 0 0">«Correccions»: el que s\'ha afegit a mà a «Edita les estadístiques» (no se sap de quin set és).</p>' : ''}</div>` : ''}
-  ${acc.length ? `<div class="card"><b>Per jugador</b><div class="seg noprint" style="margin:8px 0">${[0, ...ns].map(n => `<button class="${sel === n ? 'on' : ''}" onclick="infSet=${n};render()">${n ? 'Set ' + n : 'Partit'}</button>`).join('')}</div>${sel ? `<p class="meta onlyprint">Set ${sel}</p>` : ''}${jug}
+  ${acc.length ? `<div class="card pgen"><b>Resum de l'equip</b><div class="infres6">${resum.map(([t, x, d]) => `<div><small class="meta">${t}</small><span>${x}</span>${d ? `<small class="meta">${d}</small>` : ''}</div>`).join('')}</div></div>` : ''}
+  ${dest.length ? `<div class="card pjug"><b>Destacats</b><div class="infdest">${dest.map(x => `<div><span class="idico">${x.ico}</span><small class="meta">${x.t}</small><b class="idnom">${nomJ(x.jid)}</b><span class="idval">${x.val}</span>${x.d ? `<small class="meta">${x.d}</small>` : ''}</div>`).join('')}</div></div>` : ''}
+  ${acc.length ? `<div class="card pgen"><b>Equip</b>${taula}${man ? '<p class="meta" style="margin:6px 0 0">«Correccions»: el que s\'ha afegit a mà a «Edita les estadístiques» (no se sap de quin set és).</p>' : ''}</div>` : ''}
+  ${acc.length ? `<div class="card pjug"><b>Per jugador</b><div class="seg noprint" style="margin:8px 0">${[0, ...ns].map(n => `<button class="${sel === n ? 'on' : ''}" onclick="infSet=${n};render()">${n ? 'Set ' + n : 'Partit'}</button>`).join('')}</div>${sel ? `<p class="meta onlyprint">Set ${sel}</p>` : ''}${jug}
     <div class="irow">${info(`<ul><li><b>Sets</b>: sets jugats (amb canvis, la part del set que ha estat a la pista).</li><li><b>Punts</b>: aces, remats i bloquejos que han fet punt.</li><li>✗ Errors que han donat el punt al rival.</li><li><b>Saq.</b>: saques entrats / saques apuntats.</li><li><b>Recep.</b>: de cada 100 recepcions, quantes han estat bones o perfectes.</li><li><b>+/-</b>: punts guanyats menys punts perduts.</li></ul>`, `Què vol dir cada columna`)}</div></div>` : ''}
-  <div class="actions noprint"><a class="btn" style="text-decoration:none;text-align:center" href="#/p/${id}">Torna al partit</a>${acc.length ? '<button class="btn primary" style="flex:1" onclick="print()">Imprimeix o desa en PDF</button>' : ''}</div>
+  <div class="actions noprint"><a class="btn" style="text-decoration:none;text-align:center" href="#/p/${id}">Torna al partit</a>${acc.length ? `<button class="btn primary" style="flex:1" onclick="infImatge('${id}')">Exporta en imatge</button><button class="btn" onclick="print()">PDF</button>` : ''}</div>
+  <p class="meta onlycap" style="text-align:center;margin:6px 0 0">3Tocs - Entrena, juga i creix en equip.</p>
 </div>`;
 }
 Object.defineProperty(window, 'infSet', { get: () => infSet, set: v => { infSet = v; } });
+Object.defineProperty(window, 'infPart', { get: () => infPart, set: v => { infPart = v; } });
+// exportar l'informe en imatge (13-12-2026): html2canvas (es carrega el primer cop); al mòbil s'obre «Comparteix» (WhatsApp...), si no es descarrega
+let h2cP = null;
+window.infImatge = async id => {
+  const el = $('.informe'); if (!el) return;
+  try {
+    h2cP = h2cP || new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; sc.onload = () => ok(window.html2canvas); sc.onerror = () => { h2cP = null; ko(new Error('html2canvas')); }; document.head.appendChild(sc); });
+    const h2c = await h2cP;
+    el.classList.add('captura'); await new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));
+    const cv = await h2c(el, { scale: 2, backgroundColor: getComputedStyle(document.body).backgroundColor, windowWidth: 700, useCORS: true, logging: false });
+    el.classList.remove('captura');
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png')), p = PAR.find(x => x.id === id);
+    const nom = `informe-${p?.data || ''}-${(p?.rival || 'partit').toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`;
+    const file = new File([blob], nom, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: 'Informe del partit' }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  } catch (e) { el.classList.remove('captura'); dialeg('No s\'ha pogut fer la imatge. Comprova la connexió i torna-ho a provar.', { sol: true }); }
+};
 window.setPunts = (id, n) => {
   const p = PAR.find(x => x.id === id), a = $('#pa' + n).value.trim(), b = $('#pb' + n).value.trim();
   const punts = { ...(p.punts || {}) }; if (a === '' && b === '') delete punts[n]; else punts[n] = [a === '' ? '' : +a, b === '' ? '' : +b];
