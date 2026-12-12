@@ -1084,6 +1084,21 @@ html.arbmode, html.arbmode body { overscroll-behavior-y: none; }
 .recopt { display: flex; gap: 8px; margin: 0 0 10px; } .recopt .btn { flex: 1; font-weight: 700; border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
 .alacc { gap: 6px; } .alacc .btn { flex: 1; padding-left: 6px; padding-right: 6px; text-align: center; text-decoration: none; white-space: nowrap; }
 .rolgrid .rolsep { grid-column: 1 / -1; margin-top: 6px; font-weight: 700; }
+.infcap { text-align: center; } .infcap h2 { margin: 4px 0; } .infres { font-size: 22px; display: inline-block; margin: 2px 0 4px; }
+.infscroll { overflow-x: auto; margin-top: 6px; }
+table.inf { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+table.inf th, table.inf td { padding: 5px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.inf th:first-child, table.inf td:first-child { text-align: left; position: sticky; left: 0; background: var(--card, #fff); }
+table.inf th { font-size: 12px; color: var(--muted); } table.inf .tot { font-weight: 700; background: rgba(0,0,0,.035); }
+table.inf tr.cap td { font-weight: 700; padding-top: 10px; }
+.infdest { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 6px; }
+.infdest > div { display: flex; flex-direction: column; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.infdest span { font-size: 18px; font-weight: 700; }
+.onlyprint { display: none; }
+@media print { header, #tabs, .noprint, .irow { display: none !important; } .onlyprint { display: block; } .informe .card { break-inside: avoid; box-shadow: none; border: 1px solid #ccc; } body { background: #fff; } }
+.tricol { margin: 0 0 8px; padding: 8px; border: 1px solid var(--line, #ddd); border-radius: 10px; }
+.tcfila { display: flex; align-items: center; gap: 8px; margin-top: 4px; } .tcfila > b { min-width: 72px; font-size: 14px; }
+.seg.rolseg { margin: 0; flex: 1; } .seg.rolseg button { padding: 6px 2px; font-size: 13px; }
 </style>
 </head>
 <body>
@@ -3857,7 +3872,7 @@ window.dirAlin = id => {
     ${copiables.length ? `<label class="lbl">Mateixa alineació que…</label><div class="seg" style="margin:0">${copiables.map(n => `<button onclick="dirCopia('${id}', ${n})">Set ${n}</button>`).join('')}</div>` : ''}
     ${setActiu === 1 || setActiu === 5 ? `<label class="lbl">Saca primer</label><div class="seg" style="margin:0">${[['nos', club() || 'Nosaltres'], ['ells', p.rival || 'El rival']].map(([v, l]) => `<button class="${sq === v ? 'on' : ''}" onclick="dirSaque('${id}','${v}')">${esc(l)}</button>`).join('')}</div>`
       : `<p class="meta" style="margin:8px 0 0">🏐 Al set ${setActiu} saca primer ${esc(sq === 'nos' ? club() || 'el nostre equip' : p.rival || 'el rival')} (s'alterna cada set; es tria al set 1).</p>`}
-    ${conv.length ? `${court(pos, true, p.equip)}<p class="meta" style="text-align:center;margin:0 0 8px">Toca cada zona (o la L) per posar-hi un jugador. Arrossega'ls per intercanviar-los.</p>` : '<p class="meta">Primer posa els convocats al partit.</p>'}
+    ${conv.length ? `${court(pos, true, p.equip)}<p class="meta" style="text-align:center;margin:0 0 8px">Toca cada zona (o la L) per posar-hi un jugador. Arrossega'ls per intercanviar-los.</p>${triCol(id, pos)}` : '<p class="meta">Primer posa els convocats al partit.</p>'}
     ${rolsHtml(id, pos, true)}
     <div class="irow">${info(`<ul><li><b>Z1</b> és qui saca.</li><li>La rotació avança sola quan recuperem el saque.</li></ul>`, `Saque i rotació`)}</div></div>`);
 };
@@ -3959,6 +3974,69 @@ window.estMou = (id, jid, k, d) => {
 };
 Object.defineProperty(window, 'estObert', { get: () => estObert, set: v => { estObert = v; } });
 Object.defineProperty(window, 'estEdit', { get: () => estEdit, set: v => { estEdit = v; } });
+// ------------------------------------------------------------- informe del partit (12-12-2026)
+// Totals de l'equip per set i del partit, i taula per jugador (de tot el partit o d'un set). Es pot imprimir o desar en PDF.
+let infSet = 0;   // 0 = tot el partit
+const INF_G = ['ace', 'rem', 'blq'], INF_ERR = ['es', 'er', 'ed', 'ec', 'erm', 'fal', 'frot'];
+function infEquip(acc) {
+  const c = k => acc.filter(a => a.a === k).length, s = ks => ks.reduce((t, k) => t + c(k), 0);
+  const saqE = s(['ace', 'bs', 'ms']), saq = saqE + c('es'), rb = s(['rp', 'rb']), rt = rb + s(['rd', 'er']);
+  return { c, s, saqE, saq, rec: rt ? Math.round(100 * rb / rt) : null, rt, rp: c('rp'), err: s(INF_ERR), erv: s(['erv', 'esv']) };
+}
+function viewInforme(id) {
+  const p = PAR.find(x => x.id === id); if (!p) return '<p class="empty">Carregant…</p>';
+  const acc = (p.accions || []).filter(a => ACC[a.a] && !ACC[a.a].cv), punts = p.punts || {};
+  const ns = [1, 2, 3, 4, 5].filter(n => (punts[n] || []).length === 2 && punts[n][0] !== '' || acc.some(a => a.s === n));
+  const ni = nostreIdx(p, true), ri = nostreIdx(p, false), man = acc.some(a => !a.s);
+  const cols = [...ns.map(n => ({ t: 'Set ' + n, a: acc.filter(a => a.s === n), n })), ...(man ? [{ t: 'Correccions', a: acc.filter(a => !a.s), man: 1 }] : []), { t: 'Total', a: acc, tot: 1 }];
+  const E = cols.map(k => ({ ...k, e: infEquip(k.a) }));
+  const pct = (a, b) => b ? `${a}/${b}` : '–', v = x => x || '–';
+  const marc = k => { if (k.man) return '–'; const ss = k.tot ? ns : [k.n], x = ss.map(n => punts[n] || []).filter(q => q.length === 2 && q[0] !== '');
+    if (!x.length) return '–'; const a = x.reduce((t, q) => t + +q[ni], 0), b = x.reduce((t, q) => t + +q[ri], 0); return `<b class="${a > b ? 'gd-ok' : a < b ? 'gd-ko' : ''}">${a}-${b}</b>`; };
+  const files = [
+    ['Marcador', marc, 'cap'],
+    ['Punts guanyats', k => `<b>${v(k.e.s(INF_G) + k.e.erv + k.e.c('pn'))}</b>`, 'cap'],
+    ['🎯 Aces', k => v(k.e.c('ace'))], ['💥 Remats punt', k => v(k.e.c('rem'))], ['🧱 Bloquejos punt', k => v(k.e.c('blq'))], ['🎁 Errors del rival', k => v(k.e.erv)],
+    ...(acc.some(a => a.a === 'pn') ? [['➕ Punts sense detall', k => v(k.e.c('pn'))]] : []),
+    ['Punts perduts', k => `<b>${v(k.e.err + k.e.c('prv') + k.e.c('pe'))}</b>`, 'cap'],
+    ...INF_ERR.filter(q => acc.some(a => a.a === q)).map(q => [`${ACC[q].i} ${ACC[q].t}`, k => v(k.e.c(q))]),
+    ['😤 Punts del rival', k => v(k.e.c('prv'))],
+    ...(acc.some(a => a.a === 'pe') ? [['➖ Punts sense detall', k => v(k.e.c('pe'))]] : []),
+    ['Saque i recepció', () => '', 'cap'],
+    ['Saques entrats', k => pct(k.e.saqE, k.e.saq)], ['Recepció bona', k => k.e.rec == null ? '–' : `${k.e.rec}% <small class="meta">(${k.e.rt})</small>`], ['⭐ Recepcions perfectes', k => v(k.e.rp)]];
+  const taula = `<div class="infscroll"><table class="inf"><thead><tr><th></th>${E.map(k => `<th class="${k.tot ? 'tot' : ''}">${k.t}</th>`).join('')}</tr></thead>
+    <tbody>${files.map(([t, f, c]) => `<tr class="${c || ''}"><td>${t}</td>${E.map(k => `<td class="${k.tot ? 'tot' : ''}">${f(k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  // per jugador: del partit sencer o del set triat
+  const sel = ns.includes(infSet) ? infSet : 0, aj = sel ? acc.filter(a => a.s === sel) : acc, m = estadJug(aj);
+  const sj = {}; (sel ? [sel] : Object.keys(p.sets || {})).forEach(n => Object.entries(partSet(p, n) || {}).forEach(([j, x]) => sj[j] = (sj[j] || 0) + x));
+  Object.keys(sj).forEach(j => { if (!m[j]) m[j] = { bo: 0, mal: 0, n: {}, rec: null, saq: 0, saqE: 0 }; });
+  const ids = Object.keys(m).sort((a, b) => (m[b].bo - m[b].mal) - (m[a].bo - m[a].mal) || (sj[b] || 0) - (sj[a] || 0));
+  const nSets = x => x == null ? '–' : (Math.round(x * 10) / 10).toString().replace('.', ',');
+  const pj = e => INF_G.reduce((t, k) => t + (e.n[k] || 0), 0);
+  const jug = ids.length ? `<div class="infscroll"><table class="inf infj"><thead><tr><th>Jugador</th><th title="Sets jugats">Sets</th><th title="Punts: aces, remats i bloquejos">Punts</th><th title="Aces">🎯</th><th title="Remats punt">💥</th><th title="Bloquejos punt">🧱</th><th title="Errors">✗</th><th title="Saques entrats / saques">Saq.</th><th title="% de recepcions bones o perfectes">Recep.</th><th>+/-</th></tr></thead>
+    <tbody>${ids.map(jid => { const e = m[jid], j = JUG.find(q => q.id === jid), b = e.bo - e.mal;
+      return `<tr><td>${dors(jid) ? `<b class="edors">${esc(dors(jid))}</b> ` : ''}${esc(nomCurt(j?.nom) || '?')}</td><td class="meta">${nSets(sj[jid])}</td><td><b>${v(pj(e))}</b></td><td>${v(e.n.ace)}</td><td>${v(e.n.rem)}</td><td>${v(e.n.blq)}</td><td class="${e.mal ? 'red' : ''}">${v(e.mal)}</td><td>${e.saq ? e.saqE + '/' + e.saq : '–'}</td><td>${e.rec != null ? e.rec + '%' : '–'}</td><td><b class="${b > 0 ? 'gd-ok' : b < 0 ? 'gd-ko' : ''}">${b > 0 ? '+' : ''}${b}</b></td></tr>`; }).join('')}</tbody></table></div>`
+    : '<p class="meta">No hi ha accions de jugadors apuntades' + (sel ? ' en aquest set.' : '.') + '</p>';
+  // destacats del partit
+  const tots = estadJug(acc), dk = Object.keys(tots), millor = f => dk.length ? dk.reduce((a, b) => f(tots[b]) > f(tots[a]) ? b : a) : null;
+  const nomJ = jid => esc(nomCurt(JUG.find(q => q.id === jid)?.nom) || '?');
+  const dest = [[millor(pj), 'Més punts', e => pj(e)], [millor(e => e.bo - e.mal), 'Millor balanç', e => (e.bo - e.mal > 0 ? '+' : '') + (e.bo - e.mal)], [millor(e => e.n.ace || 0), 'Més aces', e => e.n.ace || 0], [millor(e => e.n.blq || 0), 'Més bloquejos', e => e.n.blq || 0]]
+    .filter(([jid, , f]) => jid && +String(f(tots[jid])).replace('+', '') > 0);
+  const dt = new Date(p.data + 'T12:00'), nos = esc(nomNostre(p)), riv = esc(p.rival || 'Rival');
+  return `<div class="informe">
+  <div class="card infcap"><div class="meta">${dt.toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${p.lloc === 'fora' ? ' - a fora' : ' - a casa'}</div>
+    <h2>${p.lloc === 'fora' ? riv + ' - ' + nos : nos + ' - ' + riv}</h2>
+    ${p.resultat ? `<div class="infres res ${guany(p)}">${esc(p.resultat)}</div>` : ''}
+    <div class="meta">${ns.map(n => (punts[n] || []).length === 2 && punts[n][0] !== '' ? `${punts[n][0]}-${punts[n][1]}` : '').filter(Boolean).join(', ')}</div></div>
+  ${acc.length ? '' : '<p class="meta" style="text-align:center">No hi ha accions apuntades en aquest partit. Les estadístiques surten del marcador en directe (o d\'«Edita les estadístiques»).</p>'}
+  ${dest.length ? `<div class="card"><b>Destacats</b><div class="infdest">${dest.map(([jid, t, f]) => `<div><small class="meta">${t}</small><b>${nomJ(jid)}</b><span>${f(tots[jid])}</span></div>`).join('')}</div></div>` : ''}
+  ${acc.length ? `<div class="card"><b>Equip</b>${taula}${man ? '<p class="meta" style="margin:6px 0 0">«Correccions»: el que s\'ha afegit a mà a «Edita les estadístiques» (no se sap de quin set és).</p>' : ''}</div>` : ''}
+  ${acc.length ? `<div class="card"><b>Per jugador</b><div class="seg noprint" style="margin:8px 0">${[0, ...ns].map(n => `<button class="${sel === n ? 'on' : ''}" onclick="infSet=${n};render()">${n ? 'Set ' + n : 'Partit'}</button>`).join('')}</div>${sel ? `<p class="meta onlyprint">Set ${sel}</p>` : ''}${jug}
+    <div class="irow">${info(`<ul><li><b>Sets</b>: sets jugats (amb canvis, la part del set que ha estat a la pista).</li><li><b>Punts</b>: aces, remats i bloquejos que han fet punt.</li><li>✗ Errors que han donat el punt al rival.</li><li><b>Saq.</b>: saques entrats / saques apuntats.</li><li><b>Recep.</b>: de cada 100 recepcions, quantes han estat bones o perfectes.</li><li><b>+/-</b>: punts guanyats menys punts perduts.</li></ul>`, `Què vol dir cada columna`)}</div></div>` : ''}
+  <div class="actions noprint"><a class="btn" style="text-decoration:none;text-align:center" href="#/p/${id}">Torna al partit</a>${acc.length ? '<button class="btn primary" style="flex:1" onclick="print()">Imprimeix o desa en PDF</button>' : ''}</div>
+</div>`;
+}
+Object.defineProperty(window, 'infSet', { get: () => infSet, set: v => { infSet = v; } });
 window.setPunts = (id, n) => {
   const p = PAR.find(x => x.id === id), a = $('#pa' + n).value.trim(), b = $('#pb' + n).value.trim();
   const punts = { ...(p.punts || {}) }; if (a === '' && b === '') delete punts[n]; else punts[n] = [a === '' ? '' : +a, b === '' ? '' : +b];
@@ -4183,6 +4261,7 @@ function viewPartit(id) {
   ${PLEG['tab' + id] === 'rec' ? recepcioHtml(p) : `
   <div class="seg">${[1, 2, 3, 4, 5].map(n => `<button class="${setActiu === n ? 'on' : ''}" onclick="setActiu=${n};render()">Set ${n}</button>`).join('')}</div>
   ${court(pos, true, p.equip)}
+  ${triCol(id, pos)}
   ${ZK.some(z => pos[z]) ? '' : `<p class="meta" style="text-align:center;margin:0 0 8px">Toca cada zona de la pista per posar-hi un jugador.</p>`}
   <div class="actions alacc"><button class="btn" onclick="rotate('${id}')">↻ Rota</button>
     <button class="btn" onclick="triaCopia('${id}')" ${[1, 2, 3, 4, 5].some(n => n !== setActiu && Object.values(sets[n] || {}).some(Boolean)) ? '' : 'disabled title="Cap altre set té alineació"'}>Copia un set</button>
@@ -4194,6 +4273,7 @@ function viewPartit(id) {
     <label class="rvtog" title="Al directe, poses la formació del rival a cada set i l'app et diu on ha d'estar cadascú."><input type="checkbox" ${p.rivalRot?.actiu ? 'checked' : ''} onchange="rivalActiu('${id}', this.checked)"> Rotacions del rival</label></div>
   ${p.resultat ? `<div class="actions" style="margin:0 0 10px"><button class="btn" style="flex:1" onclick="enviaResultat('${id}')">📤 Envia el resultat</button></div>` : ''}
   <details class="card plega" ${(PLEG['est' + id] ?? true) ? 'open' : ''} ontoggle="obertPart('est', '${id}', this.open)"><summary><b>Estadístiques per jugador</b><span class="meta">${(() => { const m = estadJug(p.accions || []), n = Object.keys(m).length; return n ? n + ' jugadors amb accions apuntades' : 'Encara no hi ha accions apuntades'; })()}</span></summary>
+  ${(p.accions || []).length ? `<div class="actions" style="margin:0 0 8px"><a class="btn" style="flex:1;text-decoration:none;text-align:center" href="#/informe/${id}">📋 Informe del partit</a></div>` : ''}
   ${taulaEstad(p)}</details>
 </div>`;
 }
@@ -4531,6 +4611,17 @@ window.rolPosa = (id, jid, v, alDirecte) => {
 };
 // alineació tocant la pista (13-11-2026): s'obre la llista dels convocats; en triar-ne un, es torna a la pista
 const POSPL = { col: 'Col·locadors', op: 'Oposats', rec: 'Puntes', cen: 'Centrals', lli: 'Lliures', '': 'Sense posició' };   // grups de la llista, per posició
+const ORD_AL = ['col', 'cen', 'op', 'rec', 'lli'];   // ordre a l'alineació (12-12-2026, l'entrenador): col·locadors, centrals i puntes
+const ordAl = jid => { const i = ORD_AL.indexOf(posJ(jid)); return i < 0 ? 9 : i; };
+// botons per canviar el rol d'un jugador només en aquest set (12-12-2026): C, Ce, O, P; el de l'equip surt marcat si no s'ha canviat
+const rolBotons = (id, jid, pos, despres) => `<div class="seg rolseg">${['col', 'cen', 'op', 'rec'].map(k => `<button class="${rolSet(pos, jid) === k ? 'on' : ''}" title="${POS[k].t}" onclick="rolPosa('${id}','${jid}','${k}',${location.hash.startsWith('#/directe') ? 1 : 0});${despres || ''}">${POS[k].t}</button>`).join('')}</div>`;
+// tres col·locadors o més a la pista: es diu qui fa de què sense haver d'obrir «Rols»
+function triCol(id, pos) {
+  const cols = ZK.map(z => pos[z]).filter(jid => jid && posJ(jid) === 'col');
+  if (cols.length < 3) return '';
+  return `<div class="tricol"><p class="meta" style="margin:0 0 4px">Hi ha ${cols.length} col·locadors a la pista. Tria qui fa de què en aquest set:</p>
+    ${cols.map(jid => { const j = JUG.find(q => q.id === jid); return `<div class="tcfila"><b>${dors(jid) ? esc(dors(jid)) + ' ' : ''}${esc((j?.nom || '').split(' ')[0])}</b>${rolBotons(id, jid, pos)}</div>`; }).join('')}</div>`;
+}
 window.alinTria = (id, z) => {
   const p = PAR.find(x => x.id === id); if (!p) return;
   const pos = (p.sets || {})[setActiu] || {}, convs = JUG.filter(j => (p.convocats || []).includes(j.id)).sort(perDorsal), on = j => [...ZK, 'L'].find(k => pos[k] === j.id);
@@ -4539,7 +4630,8 @@ window.alinTria = (id, z) => {
   const bt = (j, lab) => { const r = rolSet(pos, j.id) || posJ(j.id); return `<button class="dj ${r ? 'ps-' + r : ''}" onclick="alinPosa('${id}','${z}','${j.id}')">${lab ? `<small>${lab}${r && POS[r] ? ' ' + POS[r].l : ''}</small>` : ''}<span class="djn">${dors(j.id) ? `<b class="dnum">${esc(dors(j.id))}</b>` : ''}${esc((j.nom || '').split(' ')[0])}</span></button>`; };
   obreFitxa(`<div class="fhead"><b>Set ${setActiu}: ${z === 'L' ? 'lliure' : 'Z' + z}</b></div>
     ${pos[z] ? `<div class="actions" style="margin:0 0 8px"><button class="btn" style="flex:1" onclick="alinPosa('${id}','${z}','')">Treu ${esc((JUG.find(q => q.id === pos[z])?.nom || '').split(' ')[0])}</button></div>` : ''}
-    ${lliures.length ? [...Object.keys(POS), ''].map(k => { const js = lliures.filter(j => (rolSet(pos, j.id) || posOk(posJ(j.id))) === k); return js.length ? `<div class="fgrup"><small>${POSPL[k]}</small><div class="djgrid">${js.map(j => bt(j, '')).join('')}</div></div>` : ''; }).join('') : '<p class="meta" style="margin:4px 0">Tots els convocats ja tenen posició.</p>'}
+    ${pos[z] && z !== 'L' ? `<div class="fgrup" style="margin:0 0 6px"><small>Rol en aquest set</small>${rolBotons(id, pos[z], pos, `alinTria('${id}','${z}')`)}</div>` : ''}
+    ${lliures.length ? [...ORD_AL, ''].map(k => { const js = lliures.filter(j => (rolSet(pos, j.id) || posOk(posJ(j.id))) === k); return js.length ? `<div class="fgrup"><small>${POSPL[k]}</small><div class="djgrid">${js.map(j => bt(j, '')).join('')}</div></div>` : ''; }).join('') : '<p class="meta" style="margin:4px 0">Tots els convocats ja tenen posició.</p>'}
     ${posats.length ? `<details class="fgrup"><summary class="meta" style="cursor:pointer">Ja a la pista (es mou aquí)</summary><div class="djgrid">${posats.map(j => bt(j, on(j) === 'L' ? 'Lliure' : 'Z' + on(j))).join('')}</div></details>` : ''}`);
 };
 window.alinPosa = (id, z, jid) => {   // tria i torna a la pista (13-11-2026: sense obrir sola la zona següent)
@@ -4583,7 +4675,7 @@ window.alFitxa = (id, k) => {
       <p class="meta" style="margin:8px 0 0">Si tots dos són a darrere alhora, el lliure entra pel primer.</p>`}`;
   } else if (k === 'rols') {
     // tots els convocats (14-11-2026): els de la banqueta també, perquè poden entrar a mig set
-    const pista = [...ZK.map(z => pos[z]), pos.L].filter(Boolean), js = [...pista, ...JUG.filter(j => (p.convocats || []).includes(j.id) && !pista.includes(j.id)).sort(perDorsal).map(j => j.id)];
+    const pista = [...ZK.map(z => pos[z]), pos.L].filter(Boolean).sort((a, b) => ordAl(a) - ordAl(b)), js = [...pista, ...JUG.filter(j => (p.convocats || []).includes(j.id) && !pista.includes(j.id)).sort((a, b) => ordAl(a.id) - ordAl(b.id) || perDorsal(a, b)).map(j => j.id)];
     h = `<div class="fhead"><b>Set ${setActiu}: rols</b></div>${js.length ? `<div class="rolgrid">${js.map(jid => { const hab = posJ(jid), v = (pos.rols || {})[jid] || '';
       return `${jid === js[pista.length] ? '<small class="meta rolsep">Banqueta</small>' : ''}<label>${nom(jid)}</label><select onchange="rolPosa('${id}','${jid}',this.value,0);alFitxa('${id}','rols')">${hab ? '' : `<option value="" ${v ? '' : 'selected'}>—</option>`}${Object.entries(POS).map(([q, x]) => `<option value="${q}" ${(v || hab) === q ? 'selected' : ''}>${x.t}</option>`).join('')}</select>`; }).join('')}</div>
       <p class="meta" style="margin:8px 0 0">Surt el rol de cada jugador. Si el canvies, només val per a aquest set; el de l'equip no canvia.</p>` : '<p class="meta">Primer posa l\'alineació del set.</p>'}`;
@@ -5067,6 +5159,7 @@ function pintaPantalla() {
   else if (r === 'j') { html = viewJugador(arg); tab = 'assistencia'; title = 'Jugador'; }
   else if (r === 'partits') { html = viewPartits(); tab = 'partits'; title = 'Partits'; }
   else if (r === 'p') { html = viewPartit(arg); tab = 'partits'; title = 'Partit'; }
+  else if (r === 'informe') { html = viewInforme(arg); tab = 'partits'; title = 'Informe'; }
   else if (r === 'pissarra') { html = viewPissarra(arg); tab = 'partits'; title = 'Pissarra'; }
   else if (r === 'directe') { html = viewDirecte(arg); tab = 'partits'; title = 'En directe'; }
   else html = viewHome();
@@ -5089,7 +5182,7 @@ function pintaPantalla() {
   document.documentElement.style.setProperty('--hh', $('header').offsetHeight + 'px');   // per al marcador fix del directe
   if (ruta !== lastRuta) { lastRuta = ruta; const ap = $('#app'); ap.classList.remove('view'); void ap.offsetWidth; ap.classList.add('view'); }
   $('#title').textContent = title;
-  $('#back').hidden = !['s', 'config', 'j', 'p', 'pissarra', 'directe', 'fotos', 'e', 'arbitre'].includes(r);
+  $('#back').hidden = !['s', 'config', 'j', 'p', 'informe', 'pissarra', 'directe', 'fotos', 'e', 'arbitre'].includes(r);
   document.querySelectorAll('nav.tabs a').forEach(x => x.classList.toggle('on', x.dataset.t === tab));
 }
 window.render = render;
